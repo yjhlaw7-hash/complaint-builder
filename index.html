@@ -214,6 +214,8 @@
   .btn-secondary { display: flex; align-items: center; justify-content: center; height: 48px; padding: 0 12px; border-radius: var(--r-part); background: var(--fill); color: var(--text); font-size: 14px; font-weight: 700; text-decoration: none; text-align: center; transition: transform .12s ease-out, background .15s ease-out; }
   .btn-secondary:active, a.btn-primary:active { transform: scale(.97); }
   .doc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .doc-actions .btn-print { grid-column: 1 / -1; }
+  .print-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--quiet); }
   .doc-meta { margin: 10px 0 12px; font-size: 12px; font-weight: 600; color: var(--quiet); }
   .review-actions { display: flex; flex-direction: column; gap: 8px; }
   .note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--quiet); }
@@ -265,6 +267,126 @@
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: .001ms !important; }
+  }
+
+  /* ---------- print sheet (PDF 저장 / 인쇄) ---------- */
+  .print-sheet { display: none; }
+
+  @page { size: A4; margin: 18mm 18mm 20mm 18mm; }
+
+  @media print {
+    html { color-scheme: light !important; }
+    html, body { background: #FFFFFF !important; color: #000000 !important; margin: 0 !important; padding: 0 !important; }
+    body {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      padding-bottom: 0 !important;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+    body > *:not(#printSheet) { display: none !important; }
+
+    #printSheet {
+      display: block !important;
+      width: auto;
+      margin: 0;
+      padding: 0;
+      background: #FFFFFF;
+      color: #000000;
+      font-family: "Batang", "바탕", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", serif;
+      font-size: 11pt;
+      font-weight: 400;
+      line-height: 1.85;
+      text-align: left;
+    }
+    #printSheet .ps-title {
+      margin: 0 0 9mm;
+      padding: 0 0 0 0.6em;
+      text-align: center;
+      font-size: 24pt;
+      font-weight: 700;
+      letter-spacing: 0.6em;
+      line-height: 1.3;
+    }
+    #printSheet .ps-sec { margin: 0 0 6mm; }
+    #printSheet .ps-h {
+      margin: 0 0 2.2mm;
+      font-size: 12.5pt;
+      font-weight: 700;
+      line-height: 1.5;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    #printSheet .ps-info {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10.5pt;
+      line-height: 1.65;
+    }
+    #printSheet .ps-info th,
+    #printSheet .ps-info td {
+      border: 1px solid #333;
+      padding: 5px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    #printSheet .ps-info th {
+      width: 27mm;
+      background: #F2F2F2;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    #printSheet .ps-info col.ps-info-col { width: 27mm; }
+    #printSheet .ps-info tr { break-inside: avoid; page-break-inside: avoid; }
+    #printSheet p { margin: 0 0 2.2mm; text-align: justify; }
+    #printSheet .ps-statute { font-size: 10pt; }
+    #printSheet .ps-fact { margin: 0 0 1.6mm; }
+    #printSheet .ps-fact-body { margin: 0 0 2.6mm; white-space: pre-wrap; }
+    #printSheet .ps-indent { padding-left: 5mm; }
+    #printSheet .ps-evidence { margin: 0; padding-left: 7mm; }
+    #printSheet .ps-evidence li { margin: 0 0 1.2mm; padding-left: 1mm; }
+    #printSheet .ps-closing { margin: 7mm 0 0; }
+    #printSheet .ps-sign { margin: 10mm 0 0; }
+    #printSheet .ps-date { margin: 0 0 4mm; font-size: 11pt; text-align: center; letter-spacing: 0.05em; }
+    #printSheet .ps-applicant { margin: 0 0 8mm; font-size: 11.5pt; text-align: right; }
+    #printSheet .ps-to { margin: 0; text-align: center; font-size: 13pt; font-weight: 700; letter-spacing: 0.12em; }
+    #printSheet .ps-schedule { break-before: page; page-break-before: always; }
+    #printSheet .ps-sched-title {
+      margin: 0 0 7mm;
+      text-align: center;
+      font-size: 18pt;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      line-height: 1.4;
+    }
+    #printSheet .ps-sched-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 9.5pt;
+      line-height: 1.55;
+    }
+    #printSheet .ps-sched-table th,
+    #printSheet .ps-sched-table td {
+      border: 1px solid #333;
+      padding: 5px 5px;
+      text-align: left;
+      vertical-align: top;
+    }
+    #printSheet .ps-sched-table thead { display: table-header-group; }
+    #printSheet .ps-sched-table th {
+      background: #F2F2F2;
+      font-weight: 700;
+      text-align: center;
+      vertical-align: middle;
+    }
+    #printSheet .ps-sched-table tr { break-inside: avoid; page-break-inside: avoid; }
+    #printSheet .ps-sched-table .ps-c-no { text-align: center; }
+    #printSheet .ps-sched-table .ps-amt { text-align: right; white-space: nowrap; }
+    #printSheet .ps-note-sub { display: block; font-size: 8.5pt; color: #333; }
+    #printSheet .ps-total td { font-weight: 700; background: #F7F7F7; border-top: 1.5pt solid #333; }
+    #printSheet .ps-total-label { text-align: right; }
   }
 </style>
 </head>
@@ -472,7 +594,9 @@
           <div class="doc-actions">
             <button type="button" class="btn-primary btn-doc" id="btn-copy">전문 복사</button>
             <a class="btn-secondary btn-doc" id="btn-download" download>텍스트(.txt) 저장</a>
+            <button type="button" class="btn-primary btn-doc btn-print" id="btn-print">🖨️ PDF 저장 / 인쇄</button>
           </div>
+          <p class="print-hint" id="print-hint">인쇄 창에서 대상을 'PDF로 저장'으로 선택하면 PDF 파일로 저장됩니다.</p>
           <p class="doc-meta" id="doc-meta">핵심 항목 0/10 입력됨</p>
           <article class="doc" id="doc-view" aria-label="생성된 고소장"></article>
         </section>
@@ -489,6 +613,7 @@
   <button type="button" class="btn-primary" id="btn-bottom">다음 · 사건 정보 입력</button>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="print-sheet" id="printSheet" aria-hidden="true"></div>
 
 <script>
 /* ======================================================
@@ -1218,6 +1343,145 @@
     return h.join('');
   }
 
+  /* ---------- 공식 제출용 인쇄/PDF 서식 (#printSheet) ---------- */
+  function formatKoreanDate(today) {
+    var s = trimStr(today);
+    var m = /^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?$/.exec(s);
+    if (!m) return s || '○○○○년 ○○월 ○○일';
+    return m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일';
+  }
+
+  function printStationLine(m) {
+    var name = trimStr(m && m.stationName);
+    if (!name) return '○○경찰서(지방검찰청) 귀중';
+    return (/장$/.test(name) ? name : name + '장') + ' 귀중';
+  }
+
+  function renderPrintScheduleHTML(m) {
+    var h = [];
+    h.push('<section class="ps-schedule" aria-label="별지 범죄일람표">');
+    h.push('<h2 class="ps-sched-title">[별지] 범죄일람표</h2>');
+    h.push('<table class="ps-sched-table">');
+    h.push('<colgroup><col style="width:8%"><col style="width:17%"><col style="width:20%"><col style="width:27%"><col style="width:15%"><col style="width:13%"></colgroup>');
+    h.push('<thead><tr><th scope="col">순번</th><th scope="col">일시</th><th scope="col">장소/수단</th><th scope="col">내용</th><th scope="col" class="ps-amt">피해금액</th><th scope="col">비고</th></tr></thead>');
+    h.push('<tbody>');
+    m.schedule.forEach(function (it) {
+      var notes = [];
+      if (it.result) notes.push('<span class="ps-note-main">' + escapeHTML(it.result) + '</span>');
+      if (it.evidence) notes.push('<span class="ps-note-sub">' + escapeHTML(it.evidence) + '</span>');
+      h.push('<tr>');
+      h.push('<td class="ps-c-no">' + it.no + '</td>');
+      h.push('<td>' + escapeHTML(it.whenText) + '</td>');
+      h.push('<td>' + escapeHTML(it.whereText) + '</td>');
+      h.push('<td>' + escapeHTML(it.whatText) + '</td>');
+      h.push('<td class="ps-amt">' + (it.amountText ? escapeHTML(it.amountText) : '—') + '</td>');
+      h.push('<td>' + (notes.length ? notes.join('<br>') : '—') + '</td>');
+      h.push('</tr>');
+    });
+    h.push('</tbody>');
+    h.push('<tfoot><tr class="ps-total">');
+    h.push('<td colspan="4" class="ps-total-label">합계 (총 ' + m.scheduleCount + '건)</td>');
+    h.push('<td class="ps-amt">' + escapeHTML(formatNumber(m.scheduleTotal) + '원') + '</td>');
+    h.push('<td></td>');
+    h.push('</tr></tfoot>');
+    h.push('</table>');
+    h.push('</section>');
+    return h.join('');
+  }
+
+  function renderPrintHTML(m) {
+    var h = [];
+    h.push('<div class="ps-doc">');
+    h.push('<h1 class="ps-title">고 소 장</h1>');
+
+    h.push('<section class="ps-sec">');
+    h.push('<h2 class="ps-h">1. 고소인</h2>');
+    h.push('<table class="ps-info"><colgroup><col class="ps-info-col"><col></colgroup><tbody>');
+    h.push('<tr><th scope="row">성명</th><td>' + escapeHTML(m.applicant.name) + '</td></tr>');
+    h.push('<tr><th scope="row">연락처</th><td>' + escapeHTML(m.applicant.phone) + '</td></tr>');
+    h.push('<tr><th scope="row">주소</th><td>' + escapeHTML(m.applicant.addr) + '</td></tr>');
+    h.push('</tbody></table>');
+    h.push('</section>');
+
+    h.push('<section class="ps-sec">');
+    h.push('<h2 class="ps-h">2. 피고소인</h2>');
+    h.push('<table class="ps-info"><colgroup><col class="ps-info-col"><col></colgroup><tbody>');
+    h.push('<tr><th scope="row">성명</th><td>' + escapeHTML(m.respondent.name) + '</td></tr>');
+    h.push('<tr><th scope="row">연락처</th><td>' + escapeHTML(m.respondent.phone) + '</td></tr>');
+    h.push('<tr><th scope="row">주소</th><td>' + escapeHTML(m.respondent.addr) + '</td></tr>');
+    if (m.respondent.extra) h.push('<tr><th scope="row">기타</th><td>' + escapeHTML(m.respondent.extra) + '</td></tr>');
+    h.push('</tbody></table>');
+    h.push('</section>');
+
+    h.push('<section class="ps-sec">');
+    h.push('<h2 class="ps-h">3. 고소 취지</h2>');
+    if (m.charge) {
+      h.push('<p>피고소인을 <strong>' + escapeHTML(m.charge) + '</strong> 혐의로 고소하오니, 수사하여 처벌하여 주시기 바랍니다.</p>');
+      h.push('<p class="ps-statute"><strong>적용 조문:</strong> ' + escapeHTML(m.statutes.join(', ')) + '</p>');
+    } else {
+      h.push('<p>피고소인을 ○○○ 혐의로 고소하오니, 수사하여 처벌하여 주시기 바랍니다.</p>');
+    }
+    h.push('</section>');
+
+    h.push('<section class="ps-sec">');
+    h.push('<h2 class="ps-h">4. 범죄 사실</h2>');
+    m.facts.forEach(function (f, i) {
+      var label = (i + 1) + ') ' + escapeHTML(f.label) + ':';
+      if (f.block) {
+        h.push('<p class="ps-fact"><strong>' + label + '</strong></p>');
+        h.push('<p class="ps-fact-body ps-indent">' + escapeHTML(f.text) + '</p>');
+      } else {
+        h.push('<p class="ps-fact"><strong>' + label + '</strong> ' + escapeHTML(f.text) + '</p>');
+      }
+    });
+    h.push('</section>');
+
+    h.push('<section class="ps-sec">');
+    h.push('<h2 class="ps-h">5. 고소 이유</h2>');
+    if (m.crimeId) {
+      m.reason.forEach(function (p) { h.push('<p>' + escapeHTML(p) + '</p>'); });
+    } else {
+      h.push('<p>○○○</p>');
+    }
+    h.push('</section>');
+
+    h.push('<section class="ps-sec">');
+    h.push('<h2 class="ps-h">6. 입증 자료</h2>');
+    if (m.evidence.length) {
+      h.push('<ol class="ps-evidence">');
+      m.evidence.forEach(function (e) { h.push('<li>' + escapeHTML(e) + '</li>'); });
+      h.push('</ol>');
+    } else {
+      h.push('<p>○○○</p>');
+    }
+    h.push('</section>');
+
+    var attachments = ['고소장 1부'];
+    var hasEvidenceDoc = m.evidence.some(function (e) { return e !== '별지 범죄일람표 1부'; });
+    if (hasEvidenceDoc) attachments.push('증거자료 각 1부');
+    if (m.schedule && m.schedule.length) attachments.push('별지 범죄일람표 1부');
+
+    h.push('<section class="ps-sec">');
+    h.push('<h2 class="ps-h">7. 첨부 서류</h2>');
+    h.push('<ol class="ps-evidence">');
+    attachments.forEach(function (a) { h.push('<li>' + escapeHTML(a) + '</li>'); });
+    h.push('</ol>');
+    h.push('</section>');
+
+    h.push('<p class="ps-closing">위와 같이 고소하오니 수사하여 처벌하여 주시기 바랍니다.</p>');
+
+    h.push('<section class="ps-sign">');
+    h.push('<p class="ps-date">' + escapeHTML(formatKoreanDate(m.today)) + '</p>');
+    h.push('<p class="ps-applicant">고소인 <strong>' + escapeHTML(m.applicant.name) + '</strong> (서명 또는 날인)</p>');
+    h.push('<p class="ps-to">' + escapeHTML(printStationLine(m)) + '</p>');
+    h.push('</section>');
+
+    if (m.schedule && m.schedule.length) h.push(renderPrintScheduleHTML(m));
+
+    h.push('</div>');
+    return h.join('');
+  }
+
   window.CB = {
     CRIME_ORDER: CRIME_ORDER,
     CRIMES: CRIMES,
@@ -1237,7 +1501,11 @@
     SCHED_COLS: SCHED_COLS,
     buildModel: buildModel,
     buildText: buildText,
-    renderDocHTML: renderDocHTML
+    renderDocHTML: renderDocHTML,
+    formatKoreanDate: formatKoreanDate,
+    printStationLine: printStationLine,
+    renderPrintScheduleHTML: renderPrintScheduleHTML,
+    renderPrintHTML: renderPrintHTML
   };
 })();
 </script>
@@ -1462,6 +1730,19 @@
     updateWho();
     updateDownload(CB.buildText(m));
     syncSchedHint();
+  }
+
+  /* ---------- PDF 저장 / 인쇄 ---------- */
+  function populatePrintSheet() {
+    var sheet = $('printSheet');
+    if (!sheet) return;
+    sheet.innerHTML = CB.renderPrintHTML(currentModel());
+  }
+
+  function printComplaint() {
+    populatePrintSheet();
+    showToast("인쇄 창에서 대상을 'PDF로 저장'으로 선택하세요");
+    if (typeof window.print === 'function') window.print();
   }
 
   /* ---------- crime, guide, evidence ---------- */
@@ -1804,6 +2085,13 @@
     $('btn-download').addEventListener('click', function () {
       showToast('고소장 텍스트(.txt) 저장을 시작했습니다');
     });
+
+    var printBtn = $('btn-print');
+    if (printBtn) printBtn.addEventListener('click', printComplaint);
+
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('beforeprint', populatePrintSheet);
+    }
 
     Array.prototype.forEach.call(document.querySelectorAll('.step'), function (b) {
       b.addEventListener('click', function () {
