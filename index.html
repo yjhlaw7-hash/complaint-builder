@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>고소장 자동 작성기</title>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #000000;
+    --on-key: #FFFFFF;
+    --track: #C9CFD7;
+    --amber: #8A5A00;
+    --red: #B93327;
+    --rule: #E4E7EC;
+    --r-card: 20px;
+    --r-part: 12px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .07);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --track: #363A43;
+      --amber: #E7B45C;
+      --red: #F08A7E;
+      --rule: rgb(255 255 255 / .13);
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: transform .12s ease-out, background .15s ease-out, color .15s ease-out, opacity .15s ease-out;
+  }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:disabled { cursor: default; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
+  a { color: inherit; }
+  svg.glyph { width: 20px; height: 20px; flex: 0 0 auto; display: block; }
+
+  .wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 16px 16px 20px; }
+
+  /* ---------- header ---------- */
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-bottom: 14px; }
+  .brand { flex: 1 1 190px; min-width: 0; }
+  .brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; text-wrap: balance; }
+  .brand .sub { margin: 3px 0 0; font-size: 12.5px; color: var(--quiet); }
+  .top-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+  .btn-quiet { height: 44px; padding: 0 14px; border-radius: var(--r-part); background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .btn-quiet.armed { background: var(--key); color: var(--on-key); }
+  .btn-key-sm { height: 44px; padding: 0 14px; border-radius: var(--r-part); background: var(--key); color: var(--on-key); font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+  /* ---------- steps ---------- */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 999px; background: var(--card); margin-bottom: 14px; max-width: 560px; }
+  .step { height: 44px; min-width: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--quiet); white-space: nowrap; }
+  .step .num { flex: 0 0 auto; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--fill); color: var(--quiet); font-size: 11px; font-weight: 800; letter-spacing: 0; }
+  .step[aria-current="step"] { background: var(--key); color: var(--on-key); }
+  .step[aria-current="step"] .num { background: var(--on-key); color: var(--key); }
+  @media (min-width: 440px) {
+    .step { font-size: 13.5px; }
+  }
+
+  /* ---------- layout ---------- */
+  .layout { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .col-form, .col-doc { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+  @media (max-width: 999px) {
+    body.step-1 [data-pane="2"], body.step-1 .col-doc { display: none; }
+    body.step-2 [data-pane="1"], body.step-2 .col-doc { display: none; }
+    body.step-3 .col-form { display: none; }
+  }
+  @media (min-width: 1000px) {
+    body { padding-bottom: 24px; }
+    .wrap { padding: 22px 24px 24px; }
+    .brand h1 { font-size: 24px; }
+    .steps { max-width: 460px; }
+    .step { font-size: 14px; cursor: pointer; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 440px); gap: 20px; align-items: start; }
+    .col-doc { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 2px; }
+    .bottom-bar { display: none; }
+    .toast { bottom: 24px; }
+    .doc { font-size: 14px; }
+    #sec-crime, #sec-case { scroll-margin-top: 16px; }
+  }
+
+  /* ---------- cards ---------- */
+  .card { background: var(--card); border-radius: var(--r-card); padding: 16px; min-width: 0; }
+  .card-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; line-height: 1.35; text-wrap: balance; }
+  .card-sub { margin: 4px 0 12px; font-size: 12.5px; line-height: 1.5; color: var(--quiet); }
+  .card-title .opt { font-size: 12px; font-weight: 500; color: var(--quiet); }
+  .opt { font-weight: 500; font-size: 12px; color: var(--quiet); }
+  .empty { margin: 0; font-size: 13px; line-height: 1.55; color: var(--quiet); }
+
+  /* ---------- crime tiles ---------- */
+  .crime-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .crime-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 78px; padding: 12px 14px; border-radius: var(--r-part); background: var(--fill); text-align: left; }
+  .crime-tile[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+  .crime-name { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+  .crime-desc { font-size: 12px; line-height: 1.4; font-weight: 500; color: var(--quiet); }
+  .crime-tile[aria-pressed="true"] .crime-desc { color: var(--on-key); opacity: .78; }
+
+  /* ---------- guide ---------- */
+  .guide-box { padding: 12px; border-radius: var(--r-part); background: var(--fill); }
+  .guide-charge { margin: 0 0 8px; font-size: 13px; font-weight: 700; line-height: 1.5; }
+  .guide-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .guide-list li { position: relative; padding-left: 11px; font-size: 13px; line-height: 1.55; }
+  .guide-list li::before { content: ''; position: absolute; left: 1px; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--quiet); }
+  .guide-tip { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--quiet); }
+
+  /* ---------- checklist ---------- */
+  .checklist { display: flex; flex-direction: column; gap: 2px; }
+  .check-item { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 9px 2px; cursor: pointer; user-select: none; -webkit-user-select: none; transition: transform .12s ease-out; }
+  .check-item:active { transform: scale(.985); }
+  .check-item input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .check-box { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 1px; border-radius: 7px; border: 1.5px solid var(--quiet); display: grid; place-items: center; transition: background .15s ease-out, border-color .15s ease-out; }
+  .check-box::after { content: ''; width: 11px; height: 6px; margin-top: -3px; border-left: 2px solid var(--on-key); border-bottom: 2px solid var(--on-key); transform: rotate(-45deg) scale(0); transition: transform .15s ease-out; }
+  .check-item input:checked + .check-box { background: var(--key); border-color: var(--key); }
+  .check-item input:checked + .check-box::after { transform: rotate(-45deg) scale(1); }
+  .check-item input:focus-visible + .check-box { outline: 2px solid var(--key); outline-offset: 2px; }
+  .check-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.5; }
+  .check-req { flex: 0 0 auto; margin-top: 1px; font-size: 11.5px; font-weight: 700; color: var(--quiet); white-space: nowrap; }
+
+  /* ---------- fields ---------- */
+  .fields { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 620px) {
+    .fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field.span-2 { grid-column: 1 / -1; }
+  .field label, .field .field-label { font-size: 13.5px; font-weight: 700; line-height: 1.4; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .control { display: block; width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 0; border-radius: var(--r-part); background: var(--fill); color: var(--text); font-size: 15px; font-weight: 500; line-height: 1.45; outline: none; -webkit-appearance: none; appearance: none; }
+  .control::placeholder { color: var(--faint); font-weight: 400; }
+  .control:focus { box-shadow: 0 0 0 2px var(--key); }
+  textarea.control { resize: vertical; min-height: 72px; padding: 12px; font-size: 14.5px; line-height: 1.55; }
+  input[type="date"].control, input[type="time"].control { height: 48px; padding: 0 12px; line-height: 1.2; }
+  select.control { height: 48px; padding: 0 38px 0 12px; font-weight: 600; text-overflow: ellipsis; }
+  .control[disabled] { opacity: .5; }
+  .select-wrap { position: relative; min-width: 0; }
+  .select-chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; pointer-events: none; color: var(--quiet); }
+  .datetime-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
+  .who-box { display: flex; align-items: center; min-height: 48px; padding: 10px 12px; border-radius: var(--r-part); background: var(--fill); font-size: 14px; font-weight: 600; line-height: 1.45; }
+
+  .unk-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; font-size: 12.5px; font-weight: 600; color: var(--quiet); cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .unk-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .unk-box { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 7px; border: 1.5px solid var(--quiet); transition: background .15s ease-out, border-color .15s ease-out; }
+  .unk-box::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border-left: 2px solid var(--on-key); border-bottom: 2px solid var(--on-key); transform: rotate(-45deg) scale(0); transition: transform .15s ease-out; }
+  .unk-toggle input:checked + .unk-box { background: var(--key); border-color: var(--key); }
+  .unk-toggle input:checked + .unk-box::after { transform: rotate(-45deg) scale(1); }
+  .unk-toggle input:focus-visible + .unk-box { outline: 2px solid var(--key); outline-offset: 2px; }
+
+  .how-guide { margin-top: 2px; padding: 12px; border-radius: var(--r-part); background: var(--fill); }
+  .q-title { margin: 0 0 6px; font-size: 12.5px; font-weight: 800; color: var(--text); }
+  .q-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+  .q-list li { display: flex; gap: 6px; font-size: 12.5px; line-height: 1.5; color: var(--quiet); }
+  .q-num { flex: 0 0 auto; font-weight: 800; color: var(--text); }
+
+  /* ---------- crime schedule editor (범죄일람표) ---------- */
+  .sched-list { display: flex; flex-direction: column; gap: 18px; margin-top: 14px; }
+  .sched-row { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .sched-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+  .sched-row-no { font-size: 13px; font-weight: 800; letter-spacing: -.01em; }
+  .sched-del { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 14px; border-radius: var(--r-part); background: var(--fill); color: var(--red); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .sched-grid { display: grid; grid-template-columns: 1fr; gap: 10px; min-width: 0; }
+  .sched-grid .field { gap: 5px; }
+  .sched-grid .field label { font-size: 12.5px; font-weight: 700; }
+  .sched-grid textarea.control { min-height: 64px; }
+  @media (min-width: 620px) {
+    .sched-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .sched-empty { margin: 12px 0 0; padding: 14px 12px; border-radius: var(--r-part); background: var(--fill); font-size: 13px; line-height: 1.55; color: var(--quiet); text-align: center; }
+  .sched-add { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin-top: 14px; border-radius: var(--r-part); background: var(--fill); color: var(--text); font-size: 14px; font-weight: 800; }
+  .sched-sum { margin: 12px 0 0; font-size: 13.5px; font-weight: 800; line-height: 1.45; text-align: right; }
+
+  /* ---------- document & actions ---------- */
+  .btn-primary { width: 100%; max-width: 560px; height: 50px; border-radius: 14px; background: var(--key); color: var(--on-key); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-doc, .btn-review { height: 48px; border-radius: var(--r-part); font-size: 14px; font-weight: 800; }
+  .btn-primary.btn-doc, .btn-primary.btn-review { max-width: none; }
+  .btn-secondary { display: flex; align-items: center; justify-content: center; height: 48px; padding: 0 12px; border-radius: var(--r-part); background: var(--fill); color: var(--text); font-size: 14px; font-weight: 700; text-decoration: none; text-align: center; transition: transform .12s ease-out, background .15s ease-out; }
+  .btn-secondary:active, a.btn-primary:active { transform: scale(.97); }
+  .doc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .doc-meta { margin: 10px 0 12px; font-size: 12px; font-weight: 600; color: var(--quiet); }
+  .review-actions { display: flex; flex-direction: column; gap: 8px; }
+  .note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--quiet); }
+
+  .doc { font-size: 13.5px; line-height: 1.7; color: var(--text); }
+  .doc-title { margin: 0 0 16px; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: .32em; padding-left: .32em; }
+  .doc-part { margin: 0 0 14px; }
+  .doc .doc-sec { margin: 0 0 5px; font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+  .doc p { margin: 0 0 3px; }
+  .doc b { font-weight: 700; }
+  .doc .doc-statute { font-size: 12.5px; color: var(--quiet); }
+  .doc-pre { white-space: pre-wrap; }
+  .doc-indent { padding-left: 10px; }
+  .doc-empty { color: var(--quiet); font-weight: 400; }
+  .doc .doc-evidence { margin: 0; padding-left: 18px; }
+  .doc .doc-evidence li { margin: 0 0 2px; }
+  .doc p.doc-closing { margin: 16px 0 10px; }
+  .doc p.doc-date { margin: 0 0 3px; }
+  .doc p.doc-sign { margin: 0 0 3px; font-weight: 700; }
+  .doc p.doc-to { margin: 16px 0 0; text-align: center; font-weight: 800; font-size: 14.5px; }
+
+  /* ---------- [별지] 범죄일람표 in document ---------- */
+  .doc-schedule { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--rule); }
+  .doc-sched-title { margin: 0 0 12px; text-align: center; font-size: 16px; font-weight: 800; letter-spacing: .06em; }
+  .sched-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sched-table-wrap:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; border-radius: 8px; }
+  .sched-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 11.5px; line-height: 1.5; }
+  .sched-table th { padding: 8px 6px; background: var(--fill); font-size: 11.5px; font-weight: 800; color: var(--text); text-align: left; white-space: nowrap; }
+  .sched-table th:first-child { border-radius: 8px 0 0 8px; text-align: center; }
+  .sched-table th:last-child { border-radius: 0 8px 8px 0; }
+  .sched-table td { padding: 9px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .sched-table tbody tr:last-child td { border-bottom: 0; }
+  .sched-table .c-no { text-align: center; font-weight: 700; }
+  .sched-table .c-amt { display: block; font-weight: 800; }
+  .sched-table .c-res { display: block; color: var(--quiet); }
+  .sched-table .c-res.only { color: var(--text); font-weight: 600; }
+  .sched-table .sched-total-row td { padding: 10px 6px 0; border-bottom: 0; text-align: right; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+  .sched-scroll-hint { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--quiet); text-align: right; }
+
+  /* ---------- footer ---------- */
+  .foot { margin: 18px 4px 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.55; color: var(--quiet); }
+  .foot p { margin: 0; }
+  .foot .foot-brand { font-weight: 600; }
+
+  /* ---------- bottom bar & toast ---------- */
+  .bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--ground); }
+  .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 50; max-width: calc(100% - 32px); padding: 11px 18px; border-radius: 999px; background: var(--key); color: var(--on-key); font-size: 14px; font-weight: 600; text-align: center; opacity: 0; transform: translate(-50%, 10px); pointer-events: none; transition: opacity .18s ease-out, transform .18s ease-out; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .001ms !important; }
+  }
+</style>
+</head>
+<body class="step-1">
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>고소장 자동 작성기</h1>
+      <p class="sub">사건 경위와 범죄일람표까지 표준 형식으로 정리</p>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="btn-key-sm" id="btn-example">예시 자동 채우기</button>
+      <button type="button" class="btn-quiet" id="btn-reset">초기화</button>
+    </div>
+  </header>
+
+  <nav class="steps" aria-label="작성 단계">
+    <button type="button" class="step" data-step="1" aria-current="step"><span class="num">1</span>죄명 선택</button>
+    <button type="button" class="step" data-step="2"><span class="num">2</span>사건 정보</button>
+    <button type="button" class="step" data-step="3"><span class="num">3</span>고소장 완성</button>
+  </nav>
+
+  <div class="layout">
+    <div class="col-form">
+      <!-- ============ 1단계 : 죄명 선택 ============ -->
+      <div class="pane" data-pane="1" id="sec-crime">
+        <section class="card">
+          <h2 class="card-title">어떤 사건으로 고소하시나요?</h2>
+          <p class="card-sub">고소할 범죄 유형을 선택하세요. 처음이라면 상단의 ‘예시 자동 채우기’로 샘플 고소장을 바로 확인할 수 있습니다.</p>
+          <div class="crime-grid" role="group" aria-label="고소 유형">
+            <button type="button" class="crime-tile" data-crime="fraud" aria-pressed="false">
+              <span class="crime-name">사기</span>
+              <span class="crime-desc">중고거래·투자·대여금 편취 등</span>
+            </button>
+            <button type="button" class="crime-tile" data-crime="defamation" aria-pressed="false">
+              <span class="crime-name">명예훼손·모욕</span>
+              <span class="crime-desc">온라인 댓글·단톡방·SNS 비방</span>
+            </button>
+            <button type="button" class="crime-tile" data-crime="assault" aria-pressed="false">
+              <span class="crime-name">폭행·상해</span>
+              <span class="crime-desc">시비·주취 폭행·상해 진단서</span>
+            </button>
+            <button type="button" class="crime-tile" data-crime="stalking" aria-pressed="false">
+              <span class="crime-name">스토킹·협박</span>
+              <span class="crime-desc">지속적 연락·접근·해악 고지</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="card" aria-label="작성 가이드">
+          <h2 class="card-title">작성 가이드</h2>
+          <p class="card-sub">선택한 유형에 맞는 핵심 쟁점과 적용 조문입니다.</p>
+          <div id="guide-body">
+            <p class="empty">고소 유형을 선택하면 적용 조문과 핵심 작성 포인트가 표시됩니다.</p>
+          </div>
+        </section>
+
+        <section class="card" aria-label="필수 증거 체크리스트">
+          <h2 class="card-title">필수 증거 체크리스트</h2>
+          <p class="card-sub">체크한 증거는 고소장의 ‘입증 자료’에 자동으로 반영됩니다.</p>
+          <div class="checklist" id="evidence-list">
+            <p class="empty">죄명을 선택하면 해당 유형의 필수 증거 목록이 표시됩니다.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ 2단계 : 사건 정보 ============ -->
+      <div class="pane" data-pane="2" id="sec-case">
+        <section class="card">
+          <h2 class="card-title">고소인 정보</h2>
+          <p class="card-sub">고소장에 기재될 고소인(피해자)의 인적 사항입니다.</p>
+          <div class="fields two">
+            <div class="field">
+              <label for="f-applicantName">성명</label>
+              <input class="control" id="f-applicantName" data-field="applicantName" type="text" autocomplete="name" placeholder="예: 홍길동">
+            </div>
+            <div class="field">
+              <label for="f-applicantPhone">연락처</label>
+              <input class="control" id="f-applicantPhone" data-field="applicantPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="예: 010-0000-0000">
+            </div>
+            <div class="field span-2">
+              <label for="f-applicantAddr">주소</label>
+              <input class="control" id="f-applicantAddr" data-field="applicantAddr" type="text" autocomplete="street-address" placeholder="예: 부산광역시 연제구 ○○로 100, 101동 502호">
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">피고소인 정보</h2>
+          <p class="card-sub">아는 범위에서 적어 주세요. 연락처·주소를 모르면 ‘불상’을 선택하면 고소장에 ‘불상’으로 기재됩니다.</p>
+          <div class="fields two">
+            <div class="field span-2">
+              <label for="f-respondentName">성명 · 닉네임 <span class="opt">(아는 범위)</span></label>
+              <input class="control" id="f-respondentName" data-field="respondentName" type="text" placeholder="예: 박성훈 (온라인 닉네임 ‘중고왕’)">
+            </div>
+            <div class="field span-2">
+              <label for="f-respondentExtra">계좌번호 · 기타 식별정보 <span class="opt">(선택)</span></label>
+              <input class="control" id="f-respondentExtra" data-field="respondentExtra" type="text" placeholder="예: ○○은행 110-000-000000 (예금주 박성훈) / 전화번호·SNS 아이디">
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="f-respondentPhone">연락처</label>
+                <label class="unk-toggle"><input type="checkbox" id="unk-respondentPhone" data-unk="respondentPhone"><span class="unk-box" aria-hidden="true"></span>불상</label>
+              </div>
+              <input class="control" id="f-respondentPhone" data-field="respondentPhone" type="tel" inputmode="tel" placeholder="예: 010-0000-0000">
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label for="f-respondentAddr">주소</label>
+                <label class="unk-toggle"><input type="checkbox" id="unk-respondentAddr" data-unk="respondentAddr"><span class="unk-box" aria-hidden="true"></span>불상</label>
+              </div>
+              <input class="control" id="f-respondentAddr" data-field="respondentAddr" type="text" placeholder="예: 부산광역시 해운대구 ○○로 79, 205호">
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">사건 내용</h2>
+          <p class="card-sub">육하원칙에 따라 구체적으로 적을수록 충실한 고소장이 완성됩니다.</p>
+          <div class="fields two">
+            <div class="field span-2">
+              <span class="field-label">누가 <span class="opt">(피고소인 정보에서 자동 표시)</span></span>
+              <div class="who-box" id="who-preview">피고소인 정보를 입력하면 자동으로 반영됩니다.</div>
+            </div>
+            <div class="field span-2">
+              <label for="f-incidentDate">언제</label>
+              <div class="datetime-row">
+                <input class="control" id="f-incidentDate" data-field="incidentDate" type="date" aria-label="사건 발생 날짜">
+                <input class="control" id="f-incidentTime" data-field="incidentTime" type="time" aria-label="사건 발생 시각">
+              </div>
+            </div>
+            <div class="field span-2">
+              <label for="f-place">어디서 <span class="opt">(오프라인 장소 또는 온라인 플랫폼)</span></label>
+              <input class="control" id="f-place" data-field="place" type="text" placeholder="예: 부산 해운대구 ○○ 카페 / 중고거래 앱 채팅 / 지역 카페 게시판">
+            </div>
+            <div class="field span-2">
+              <label for="f-damage">무엇을 <span class="opt">(피해 내용·금액)</span></label>
+              <textarea class="control" id="f-damage" data-field="damage" rows="2" placeholder="예: 중고 명품 시계 구매 대금 3,200,000원 / 전치 2주 상해 / 명예 훼손"></textarea>
+            </div>
+            <div class="field span-2">
+              <label for="f-how">어떻게 <span class="opt">(범행 경위)</span></label>
+              <textarea class="control" id="f-how" data-field="how" rows="5" placeholder="피고소인이 어떤 말이나 행동으로 피해를 입혔는지 시간 순서대로 적어 주세요."></textarea>
+              <div class="how-guide" id="how-guide">
+                <p class="q-title">가이드 질문</p>
+                <p class="empty">고소 유형을 선택하면 해당 유형에 맞는 질문이 표시됩니다.</p>
+              </div>
+            </div>
+            <div class="field span-2">
+              <label for="f-why">왜 <span class="opt">(동기·정황 — 아는 경우에만)</span></label>
+              <input class="control" id="f-why" data-field="why" type="text" placeholder="예: 대금 편취 목적 / 이별 후 집착 / 모르면 비워 두세요">
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="범죄일람표">
+          <h2 class="card-title">범죄일람표 <span class="opt">(반복 범행 시)</span></h2>
+          <p class="card-sub">여러 차례에 걸쳐 반복된 범행(반복 송금·악성 댓글·반복 연락 등)을 일시별로 정리해 두면 고소장에 [별지] 범죄일람표로 자동 첨부됩니다. 입력한 행이 없으면 단건 사건으로 작성됩니다.</p>
+          <div class="sched-list" id="sched-list"></div>
+          <button type="button" class="sched-add" id="btn-sched-add">+ 행 추가</button>
+          <p class="sched-sum" id="sched-sum">총 0건 / 합계 0원</p>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">제출할 경찰서</h2>
+          <p class="card-sub">범죄가 발생한 장소 또는 피고소인의 주소지를 관할하는 경찰서를 선택하세요.</p>
+          <div class="field">
+            <label for="f-station">관할 경찰서</label>
+            <div class="select-wrap">
+              <select class="control" id="f-station" data-field="station">
+                <option value="">경찰서를 선택하세요</option>
+                <option value="부산연제경찰서">부산연제경찰서</option>
+                <option value="부산해운대경찰서">부산해운대경찰서</option>
+                <option value="부산남부경찰서">부산남부경찰서</option>
+                <option value="부산동래경찰서">부산동래경찰서</option>
+                <option value="부산진경찰서">부산진경찰서</option>
+                <option value="부산동부경찰서">부산동부경찰서</option>
+                <option value="부산중부경찰서">부산중부경찰서</option>
+                <option value="부산서부경찰서">부산서부경찰서</option>
+                <option value="부산영도경찰서">부산영도경찰서</option>
+                <option value="부산사상경찰서">부산사상경찰서</option>
+                <option value="부산사하경찰서">부산사하경찰서</option>
+                <option value="부산금정경찰서">부산금정경찰서</option>
+                <option value="부산북부경찰서">부산북부경찰서</option>
+                <option value="부산강서경찰서">부산강서경찰서</option>
+                <option value="부산기장경찰서">부산기장경찰서</option>
+                <option value="__etc">기타 (직접 입력)</option>
+              </select>
+              <svg class="glyph select-chevron" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
+            </div>
+          </div>
+          <div class="field" id="station-etc-wrap" hidden style="margin-top: 14px;">
+            <label for="f-stationEtc">경찰서 이름 직접 입력</label>
+            <input class="control" id="f-stationEtc" data-field="stationEtc" type="text" placeholder="예: 부산연제경찰서">
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="col-doc">
+      <!-- ============ 3단계 : 고소장 완성본 ============ -->
+      <div class="pane" data-pane="3" id="sec-doc">
+        <section class="card doc-card">
+          <h2 class="card-title">고소장 완성본</h2>
+          <p class="card-sub">입력 내용이 바뀌면 실시간으로 갱신됩니다. 빈 항목은 ○○○으로 표시됩니다.</p>
+          <div class="doc-actions">
+            <button type="button" class="btn-primary btn-doc" id="btn-copy">전문 복사</button>
+            <a class="btn-secondary btn-doc" id="btn-download" download>텍스트(.txt) 저장</a>
+          </div>
+          <p class="doc-meta" id="doc-meta">핵심 항목 0/10 입력됨</p>
+          <article class="doc" id="doc-view" aria-label="생성된 고소장"></article>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p>본 도구는 입력된 사실관계를 표준 고소장 양식으로 정리해 주는 문서 작성 도구이며, 개별 사건에 대한 법률적 자문이나 유무죄 판단을 제공하지 않습니다.</p>
+  </footer>
+</div>
+
+<div class="bottom-bar">
+  <button type="button" class="btn-primary" id="btn-bottom">다음 · 사건 정보 입력</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ======================================================
+   Core : crime data, samples, document model & rendering
+   ====================================================== */
+(function () {
+  'use strict';
+
+  var CRIME_ORDER = ['fraud', 'defamation', 'assault', 'stalking'];
+
+  var CRIMES = {
+    fraud: {
+      id: 'fraud',
+      label: '사기',
+      fileTag: '사기',
+      desc: '중고거래·투자·대여금 편취 등',
+      charge: '사기',
+      statutes: ['형법 제347조 제1항(사기)'],
+      guide: [
+        '이런 경우: 중고거래 대금을 받고 잠적하거나, 투자금·대여금을 약속과 달리 갚지 않는 경우',
+        '핵심 쟁점: 피고소인이 처음부터 변제하거나 물건을 줄 의사·능력 없이 고소인을 속였는지(기망과 편취 범의)',
+        '준비할 증거: 대화 캡처, 송금 내역, 피고소인의 계좌·연락처'
+      ],
+      tip: '사기죄는 피해액이 5억 원 이상이면 특정경제범죄 가중처벌 등에 관한 법률 제3조가 적용될 수 있고, 반의사불벌죄가 아니므로 합의 여부와 관계없이 처벌을 구할 수 있습니다.',
+      questions: [
+        '피고소인과 알게 된 경위(거래 앱·지인·광고 등)와 약속한 내용',
+        '피고소인이 한 거짓말(허위 사실)과 그것을 믿게 된 정황',
+        '송금 일시·금액·은행·계좌번호와 물건을 받지 못한 경위',
+        '송금 이후 연락 두절·잠적·변명 등 사정'
+      ],
+      evidence: [
+        { id: 'chat', label: '피고소인과의 대화 내역 캡처 (메신저·문자·앱 채팅)', req: true },
+        { id: 'transfer', label: '계좌이체 내역·입금 확인증', req: true },
+        { id: 'account', label: '피고소인 계좌번호·예금주 정보', req: true },
+        { id: 'post', label: '판매 게시글·투자 권유 자료 캡처', req: false },
+        { id: 'block', label: '연락 두절·차단 등 사후 정황 캡처', req: false },
+        { id: 'witness', label: '목격자·공동 피해자 진술 (있는 경우)', req: false }
+      ],
+      reason: '피고소인은 고소인에게 허위 사실을 말하여 재물을 편취하였는바, 거래 경위와 이후 연락 두절 등 제반 정황에 비추어 그 죄질이 가볍지 아니합니다.'
+    },
+    defamation: {
+      id: 'defamation',
+      label: '명예훼손·모욕',
+      fileTag: '명예훼손',
+      desc: '온라인 댓글·단톡방·SNS 비방',
+      charge: '명예훼손 및 모욕',
+      statutes: [
+        '형법 제307조(명예훼손)',
+        '형법 제311조(모욕)',
+        '정보통신망 이용촉진 및 정보보호 등에 관한 법률 제70조(명예훼손)'
+      ],
+      guide: [
+        '이런 경우: 카페·단톡방·SNS 댓글에 허위 사실을 퍼뜨리거나 모욕적인 표현을 게시한 경우',
+        '핵심 쟁점: 공연성(불특정 또는 다수가 알 수 있는 상태), 허위 여부, 비방 목적',
+        '준비할 증거: 게시물 캡처(URL·작성자·게시 일시 포함), 열람 정황'
+      ],
+      tip: '명예훼손·모욕은 피해자의 처벌 의사가 중요한 죄입니다. 게시물은 삭제되기 전에 작성자·URL·게시 일시가 함께 보이도록 캡처해 두고, 정보통신망법 제70조를 적용할 때는 ‘비방할 목적’이 드러나도록 게시 경위와 맥락을 함께 적어 주세요.',
+      questions: [
+        '게시 위치(카페·단톡방·SNS)와 게시 일시, 작성자 표시(닉네임·아이디)',
+        '고소인을 특정할 수 있는 표현과 문제가 된 문장·표현을 그대로',
+        '허위 사실이라면 그것이 사실이 아닌 이유와 정황',
+        '다수가 열람하거나 퍼진 정황(조회수·댓글·공유 등)'
+      ],
+      evidence: [
+        { id: 'post', label: '게시글·댓글 화면 캡처 (작성자·URL·게시 일시 포함)', req: true },
+        { id: 'chatroom', label: '단체 대화방(단톡방)·SNS 메시지 캡처', req: true },
+        { id: 'profile', label: '게시자 프로필·닉네임 화면 캡처', req: true },
+        { id: 'relation', label: '피고소인과의 관계·분쟁 경위 자료', req: false },
+        { id: 'witness', label: '열람한 제3자의 진술 또는 확인서', req: false },
+        { id: 'delete', label: '게시물 신고·삭제 요청 내역 (있는 경우)', req: false }
+      ],
+      reason: '피고소인은 공연히 고소인에 관한 사실을 적시하거나 모욕적인 표현을 게시하여 고소인의 명예를 훼손하였고, 그 내용이 다수인에게 열람·확산될 수 있는 상태에 있었던 점에 비추어 죄질이 가볍지 아니합니다.'
+    },
+    assault: {
+      id: 'assault',
+      label: '폭행·상해',
+      fileTag: '폭행상해',
+      desc: '시비·주취 폭행·상해 진단서',
+      charge: '폭행 및 상해',
+      statutes: [
+        '형법 제257조 제1항(상해)',
+        '형법 제260조 제1항(폭행)'
+      ],
+      guide: [
+        '이런 경우: 시비·주취 상태에서 폭행을 당하거나, 상해 진단서를 받은 경우',
+        '핵심 쟁점: 폭행 사실과 상해의 정도(전치 주수), 정당방위 주장 여부',
+        '준비할 증거: 상해 진단서, 상처 사진, CCTV·목격자 진술'
+      ],
+      tip: '단순 폭행죄는 피해자의 명시한 의사에 반하여 공소를 제기할 수 없는 죄(반의사불벌죄)이지만, 상해죄는 반의사불벌죄가 아니므로 합의 여부와 관계없이 처벌을 구할 수 있습니다. 상해 진단서는 사건 직후 가까운 병원에서 받는 것이 좋습니다.',
+      questions: [
+        '다툼이 시작된 경위와 폭행 직전의 상황',
+        '폭행의 방법·부위·횟수(주먹·발·도구 등)',
+        '상해 부위와 진단 내용(전치 주수·병원명)',
+        '112 신고·구조 요청·목격자 유무'
+      ],
+      evidence: [
+        { id: 'diag', label: '상해 진단서 (진료 기록 포함)', req: true },
+        { id: 'photo', label: '상처·멍 부위 사진 또는 영상', req: true },
+        { id: 'cctv', label: '현장 CCTV 영상 또는 목격자 진술', req: true },
+        { id: 'report', label: '112 신고·출동 기록', req: false },
+        { id: 'receipt', label: '병원 진료비 영수증·치료 내역', req: false },
+        { id: 'audio', label: '당시 대화·음성 녹음 (있는 경우)', req: false }
+      ],
+      reason: '피고소인은 고소인의 신체에 폭력을 행사하여 상해를 입혔는바, 폭행의 경위와 상해의 정도에 비추어 그 죄질이 가볍지 아니합니다.'
+    },
+    stalking: {
+      id: 'stalking',
+      label: '스토킹·협박',
+      fileTag: '스토킹',
+      desc: '지속적 연락·접근·해악 고지',
+      charge: '스토킹 및 협박',
+      statutes: [
+        '스토킹범죄의 처벌 등에 관한 법률 제18조 제1항(스토킹범죄)',
+        '형법 제283조 제1항(협박)'
+      ],
+      guide: [
+        '이런 경우: 반복적인 연락·접근, 집·직장 앞에서 기다리기, 해악 고지 등',
+        '핵심 쟁점: 지속성·반복성, 고소인에게 불안감이나 공포심을 일으켰는지',
+        '준비할 증거: 날짜별 연락·접근 내역, 협박 내용, 112 신고 기록'
+      ],
+      tip: '스토킹 범죄는 지속성·반복성이 핵심입니다. 날짜·시간 순서로 연락·접근 내역을 정리하고, 흉기나 위험한 물건을 휴대·이용한 경우에는 스토킹처벌법 제18조 제2항에 따라 가중처벌될 수 있음을 함께 기재하세요. 위험하다고 느끼면 즉시 112에 신고해 기록을 남기세요.',
+      questions: [
+        '반복적 연락·접근이 시작된 시기와 횟수(하루 몇 차례 등)',
+        '구체적 행위(전화·문자·SNS·집 앞 대기·따라가기 등)',
+        '해악을 고지한 표현을 그대로',
+        '112 신고·접근금지 등 기존 조치 내역'
+      ],
+      evidence: [
+        { id: 'contact', label: '전화·문자·메신저 연락 내역 캡처 (날짜·시간 포함)', req: true },
+        { id: 'approach', label: '접근·대기·미행 모습 사진 또는 영상', req: true },
+        { id: 'threat', label: '해악 고지(협박) 내용 캡처·음성 녹음', req: true },
+        { id: 'report', label: '112 신고 이력·접근금지 등 기존 조치 내역', req: false },
+        { id: 'witness', label: '목격자 진술·주변인 연락처', req: false },
+        { id: 'timeline', label: '날짜별 연락·접근 정리표', req: false }
+      ],
+      reason: '피고소인은 지속적·반복적으로 고소인에게 연락하고 접근하거나 해악을 고지하여 고소인에게 불안감과 공포심을 일으켰는바, 반복될 경우 추가 피해가 우려되어 그 죄질이 가볍지 아니합니다.'
+    }
+  };
+
+  var SAMPLES = {
+    fraud: {
+      fields: {
+        applicantName: '김민준',
+        applicantPhone: '010-2451-7788',
+        applicantAddr: '부산광역시 연제구 월드컵대로 123, 101동 502호',
+        respondentName: '박성훈 (온라인 닉네임 "중고왕")',
+        respondentExtra: '○○은행 110-123-456789 (예금주 박성훈)',
+        respondentPhone: '010-3388-1204',
+        respondentAddr: '부산광역시 해운대구 센텀중앙로 79, 205호',
+        incidentDate: '2026-12-05',
+        incidentTime: '14:30',
+        place: '중고거래 앱 채팅 및 부산 해운대구 ○○ 카페',
+        damage: '중고 명품 손목시계 구매 대금 3,200,000원',
+        how: '피고소인은 중고거래 앱에 명품 손목시계를 판매한다는 글을 게시하고, 고소인에게 "대금을 먼저 송금하면 당일 택배로 발송하겠다"라고 거짓말하였다. 고소인은 이에 속아 2026. 12. 5. 15:02경 고소인 명의 계좌에서 피고소인이 알려 준 계좌로 3,200,000원을 송금하였다. 그러나 피고소인은 위 시계를 실제로 보유하고 있지 않았고, 대금을 받은 뒤 연락을 차단하고 잠적하였다.',
+        why: '대금 편취 목적',
+        station: '부산해운대경찰서',
+        stationEtc: ''
+      },
+      unknown: { respondentPhone: false, respondentAddr: false },
+      evidence: ['chat', 'transfer', 'account', 'post', 'block'],
+      schedule: [
+        { when: '2026. 12. 5. 15:02', where: '중고거래 앱 채팅 · ○○은행 110-123-456789', what: '명품 손목시계를 판매하겠다고 속여 계약금 명목의 대금을 송금하게 함', amount: '1000000', result: '물건 미인도', evidence: '계좌이체 내역, 대화 캡처' },
+        { when: '2026. 12. 6. 11:20', where: '중고거래 앱 채팅 · ○○은행 110-123-456789', what: '"통관 문제가 있으니 잔금을 먼저 보내 달라"고 속여 송금하게 함', amount: '1200000', result: '물건 미인도', evidence: '계좌이체 내역, 대화 캡처' },
+        { when: '2026. 12. 8. 19:40', where: '중고거래 앱 채팅 · ○○은행 110-123-456789', what: '"배송비를 보내면 당일 발송하겠다"고 속여 송금하게 함', amount: '1000000', result: '송금 후 연락 두절·잠적', evidence: '계좌이체 내역, 차단 화면 캡처' }
+      ]
+    },
+    defamation: {
+      fields: {
+        applicantName: '이서연',
+        applicantPhone: '010-4120-6631',
+        applicantAddr: '부산광역시 연제구 중앙대로 1001, 203호',
+        respondentName: '최지훈 (온라인 닉네임 "부산아재")',
+        respondentExtra: '지역 온라인 카페 닉네임 "부산아재", 프로필 URL 확인됨',
+        respondentPhone: '',
+        respondentAddr: '',
+        incidentDate: '2026-12-08',
+        incidentTime: '20:10',
+        place: '지역 온라인 카페 게시판 및 단체 카카오톡 대화방',
+        damage: '허위 사실 게시글과 모욕 댓글로 인한 명예 훼손 (게시글 조회수 1,200회 이상)',
+        how: '피고소인은 지역 온라인 카페 게시판에 고소인의 실명과 직장을 특정하여 "이서연은 손님 돈을 횡령하였다"는 허위 사실을 게시하였다. 같은 날 단체 카카오톡 대화방에도 고소인을 향해 "사기꾼", "정신병자"라는 모욕적인 표현을 여러 차례 올렸다. 위 글과 메시지는 다수의 카페 회원과 대화방 참여자가 열람하였다.',
+        why: '고소인에 대한 악감정에 따른 비방 목적',
+        station: '부산연제경찰서',
+        stationEtc: ''
+      },
+      unknown: { respondentPhone: true, respondentAddr: true },
+      evidence: ['post', 'chatroom', 'profile', 'relation', 'witness'],
+      schedule: [
+        { when: '2026. 12. 8. 20:10', where: '지역 온라인 카페 게시판', what: '고소인의 실명과 직장을 특정하여 "손님 돈을 횡령하였다"는 허위 게시글을 작성', amount: '', result: '게시글 조회수 1,200회 이상', evidence: '게시글 캡처(URL·작성 일시)' },
+        { when: '2026. 12. 8. 21:05', where: '단체 카카오톡 대화방', what: '고소인을 향해 "사기꾼", "정신병자"라는 모욕적 표현을 여러 차례 게시', amount: '', result: '대화방 참여자 다수 열람', evidence: '대화방 캡처' },
+        { when: '2026. 12. 9. 09:30', where: '지역 온라인 카페 댓글', what: '"저 사람 조심하세요, 사기 이력이 있습니다"라는 허위 댓글을 게시', amount: '', result: '명예 훼손', evidence: '댓글·프로필 캡처' }
+      ]
+    },
+    assault: {
+      fields: {
+        applicantName: '정재훈',
+        applicantPhone: '010-5541-2093',
+        applicantAddr: '부산광역시 해운대구 좌동순환로 45, 302호',
+        respondentName: '강민수',
+        respondentExtra: '',
+        respondentPhone: '010-7820-4416',
+        respondentAddr: '부산광역시 해운대구 좌동순환로 45, 301호',
+        incidentDate: '2026-12-12',
+        incidentTime: '23:40',
+        place: '부산 해운대구 ○○ 술집 출입구 앞',
+        damage: '폭행으로 인한 전치 2주 상해 (코뼈 골절 및 얼굴 타박상)',
+        how: '피고소인은 위 장소에서 고소인의 어깨를 먼저 밀치고, 고소인이 항의하자 주먹으로 고소인의 얼굴을 2회 때려 고소인을 넘어뜨렸다. 고소인은 인근 병원에서 전치 2주 상해 진단을 받았고, 현재까지 코뼈 골절 및 얼굴 부종으로 통원 치료 중이다.',
+        why: '시비 도중 발생한 다툼',
+        station: '부산해운대경찰서',
+        stationEtc: ''
+      },
+      unknown: { respondentPhone: false, respondentAddr: false },
+      evidence: ['diag', 'photo', 'cctv', 'report', 'receipt'],
+      schedule: [
+        { when: '2026. 12. 12. 23:40', where: '부산 해운대구 ○○ 술집 출입구 앞', what: '고소인의 어깨를 밀치고 주먹으로 얼굴을 1회 때림', amount: '', result: '얼굴 타박상', evidence: 'CCTV 영상, 상처 사진' },
+        { when: '2026. 12. 12. 23:43', where: '부산 해운대구 ○○ 술집 출입구 앞', what: '고소인이 항의하자 주먹으로 얼굴을 다시 1회 때려 넘어뜨림', amount: '', result: '전치 2주 상해(코뼈 골절)', evidence: '상해 진단서, CCTV 영상' }
+      ]
+    },
+    stalking: {
+      fields: {
+        applicantName: '한서윤',
+        applicantPhone: '010-6102-8845',
+        applicantAddr: '부산광역시 수영구 광안해변로 200, 1502호',
+        respondentName: '오태경 (전 직장 동료)',
+        respondentExtra: '전화번호 3개 및 인스타그램·카카오톡 계정 사용',
+        respondentPhone: '010-9503-2718',
+        respondentAddr: '',
+        incidentDate: '2026-12-14',
+        incidentTime: '07:30',
+        place: '고소인 주거지 출입구 앞, 전화·문자·SNS 메시지',
+        damage: '지속적 연락·접근·협박으로 인한 불안감과 공포심 (야간 불면·외출 제한)',
+        how: '피고소인은 2026. 11. 20.경부터 현재까지 하루에도 수십 차례 전화와 문자를 보내고, 2026. 12. 14. 07:30경 고소인 주거지 출입구 앞에서 40분 넘게 기다리며 고소인의 뒤를 따라다녔다. 또한 "다시 만나지 않으면 직장에 찾아가 가만두지 않겠다"는 문자를 보내 해악을 고지하였다.',
+        why: '이별 후 집착 및 미련',
+        station: '부산남부경찰서',
+        stationEtc: ''
+      },
+      unknown: { respondentPhone: false, respondentAddr: true },
+      evidence: ['contact', 'approach', 'threat', 'report', 'witness'],
+      schedule: [
+        { when: '2026. 11. 20. 22:15', where: '전화·문자', what: '"다시 만나자"며 1시간 동안 30여 회 전화와 문자를 반복', amount: '', result: '불안감·공포심 유발', evidence: '통화·문자 내역 캡처' },
+        { when: '2026. 12. 3. 18:40', where: '인스타그램·카카오톡 메시지', what: '"다시 만나지 않으면 직장에 찾아가 가만두지 않겠다"고 해악을 고지', amount: '', result: '협박으로 인한 공포심', evidence: '메시지 캡처' },
+        { when: '2026. 12. 14. 07:30', where: '고소인 주거지 출입구 앞', what: '출입구 앞에서 40분 넘게 기다리며 고소인의 뒤를 따라다님', amount: '', result: '불안감·공포심, 외출 제한', evidence: '접근 모습 사진, CCTV' },
+        { when: '2026. 12. 16. 01:10', where: '전화·문자', what: '새벽 시간대에 전화와 문자를 20여 회 반복', amount: '', result: '야간 불면 등 수면 장애', evidence: '통화·문자 내역 캡처' }
+      ]
+    }
+  };
+
+  function trimStr(x) {
+    return x == null ? '' : String(x).trim();
+  }
+
+  function escapeHTML(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtDate(iso) {
+    var s = trimStr(iso);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return '';
+    return m[1] + '. ' + Number(m[2]) + '. ' + Number(m[3]) + '.';
+  }
+
+  function formatWhen(iso, time) {
+    var d = fmtDate(iso);
+    if (!d) return '일시 미상';
+    var t = trimStr(time);
+    return d + (t ? ' ' + t : '') + '경';
+  }
+
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.';
+  }
+
+  /* ---------- 범죄일람표 (crime schedule) ---------- */
+  function digitsOnly(x) {
+    return String(x == null ? '' : x).replace(/[^0-9]/g, '');
+  }
+
+  function formatNumber(n) {
+    var s = String(Math.max(0, Math.floor(Number(n) || 0)));
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 === 0) out += ',';
+      out += s.charAt(i);
+    }
+    return out;
+  }
+
+  function normalizeScheduleRows(rows) {
+    if (!Array.isArray(rows)) return [];
+    var out = [];
+    rows.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var row = {
+        when: trimStr(r.when),
+        where: trimStr(r.where),
+        what: trimStr(r.what),
+        amount: digitsOnly(r.amount),
+        result: trimStr(r.result),
+        evidence: trimStr(r.evidence)
+      };
+      if (!row.when && !row.where && !row.what && !row.amount && !row.result && !row.evidence) return;
+      out.push(row);
+    });
+    return out;
+  }
+
+  function buildScheduleModel(rows) {
+    var norm = normalizeScheduleRows(rows);
+    var total = 0;
+    var list = norm.map(function (r, i) {
+      var num = r.amount ? (Number(r.amount) || 0) : 0;
+      total += num;
+      var amountText = r.amount ? formatNumber(num) + '원' : '';
+      var damageParts = [];
+      if (amountText) damageParts.push(amountText);
+      if (r.result) damageParts.push(r.result);
+      return {
+        no: i + 1,
+        when: r.when,
+        where: r.where,
+        what: r.what,
+        amount: r.amount,
+        amountNumber: num,
+        amountText: amountText,
+        result: r.result,
+        evidence: r.evidence,
+        whenText: r.when || '—',
+        whereText: r.where || '—',
+        whatText: r.what || '—',
+        damageText: damageParts.length ? damageParts.join(' / ') : '—',
+        evidenceText: r.evidence || '—'
+      };
+    });
+    return {
+      rows: list,
+      count: list.length,
+      total: total,
+      summary: '총 ' + list.length + '건 / 합계 ' + formatNumber(total) + '원'
+    };
+  }
+
+  function charWidthOf(code) {
+    if (code >= 0x1100 && (
+      code <= 0x115F ||
+      code === 0x2329 || code === 0x232A ||
+      (code >= 0x2E80 && code <= 0xA4CF && code !== 0x303F) ||
+      (code >= 0xAC00 && code <= 0xD7A3) ||
+      (code >= 0xF900 && code <= 0xFAFF) ||
+      (code >= 0xFE30 && code <= 0xFE6F) ||
+      (code >= 0xFF00 && code <= 0xFF60) ||
+      (code >= 0xFFE0 && code <= 0xFFE6)
+    )) return 2;
+    return 1;
+  }
+
+  function dispWidth(s) {
+    s = String(s == null ? '' : s);
+    var w = 0;
+    for (var i = 0; i < s.length; i++) w += charWidthOf(s.charCodeAt(i));
+    return w;
+  }
+
+  function repeatStr(ch, n) {
+    var out = '';
+    for (var i = 0; i < n; i++) out += ch;
+    return out;
+  }
+
+  function padCell(text, width, align) {
+    text = text == null ? '' : String(text);
+    var pad = Math.max(0, width - dispWidth(text));
+    if (align === 'right') return repeatStr(' ', pad) + text;
+    if (align === 'center') {
+      var left = Math.floor(pad / 2);
+      return repeatStr(' ', left) + text + repeatStr(' ', pad - left);
+    }
+    return text + repeatStr(' ', pad);
+  }
+
+  function wrapCell(text, width) {
+    var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!t) return ['-'];
+    var lines = [];
+    var rest = t;
+    var guard = 0;
+    while (rest.length && guard < 200) {
+      guard += 1;
+      var w = 0, i = 0, lastSpace = -1;
+      while (i < rest.length) {
+        var cw = charWidthOf(rest.charCodeAt(i));
+        if (w + cw > width) break;
+        if (rest.charAt(i) === ' ') lastSpace = i;
+        w += cw;
+        i += 1;
+      }
+      if (i >= rest.length) { lines.push(rest); break; }
+      var cut = i;
+      var atBoundary = rest.charAt(i) === ' ' || rest.charAt(i - 1) === ' ';
+      if (!atBoundary && lastSpace > 0 && dispWidth(rest.slice(0, lastSpace)) >= width / 3) cut = lastSpace;
+      if (cut <= 0) cut = 1;
+      lines.push(rest.slice(0, cut).replace(/\s+$/, ''));
+      rest = rest.slice(cut).replace(/^\s+/, '');
+    }
+    return lines.length ? lines : ['-'];
+  }
+
+  var SCHED_COLS = [
+    { key: 'no', title: '순번', width: 4, align: 'center' },
+    { key: 'when', title: '일시', width: 13, align: 'left' },
+    { key: 'where', title: '장소/매체', width: 10, align: 'left' },
+    { key: 'what', title: '범행 내용', width: 18, align: 'left' },
+    { key: 'damage', title: '피해금액/결과', width: 13, align: 'left' },
+    { key: 'evidence', title: '증거', width: 8, align: 'left' }
+  ];
+
+  function buildScheduleText(m) {
+    var L = [];
+    if (!m || !m.schedule || !m.schedule.length) return L;
+    var cols = SCHED_COLS;
+    var border = '+' + cols.map(function (c) { return repeatStr('-', c.width + 2); }).join('+') + '+';
+    function rowLine(cells) {
+      return '|' + cells.map(function (cell) { return ' ' + cell + ' '; }).join('|') + '|';
+    }
+    L.push('[별지] 범죄일람표');
+    L.push('');
+    L.push(border);
+    L.push(rowLine(cols.map(function (c) { return padCell(c.title, c.width, c.align); })));
+    L.push(border);
+    m.schedule.forEach(function (it) {
+      var values = [String(it.no), it.whenText, it.whereText, it.whatText, it.damageText, it.evidenceText];
+      var wrapped = values.map(function (v, idx) { return wrapCell(v, cols[idx].width); });
+      var height = 1;
+      wrapped.forEach(function (ls) { if (ls.length > height) height = ls.length; });
+      for (var li = 0; li < height; li++) {
+        var cells = wrapped.map(function (ls, ci) { return padCell(ls[li] || '', cols[ci].width, cols[ci].align); });
+        L.push(rowLine(cells));
+      }
+      L.push(border);
+    });
+    L.push(padCell(m.scheduleSummary, border.length, 'right'));
+    return L;
+  }
+
+  function renderScheduleHTML(m) {
+    var h = [];
+    h.push('<section class="doc-part doc-schedule" aria-label="별지 범죄일람표">');
+    h.push('<h3 class="doc-sched-title">[별지] 범죄일람표</h3>');
+    h.push('<div class="sched-table-wrap" tabindex="0" role="region" aria-label="범죄일람표 표">');
+    h.push('<table class="sched-table">');
+    h.push('<colgroup><col style="width:8%"><col style="width:15%"><col style="width:15%"><col style="width:25%"><col style="width:19%"><col style="width:18%"></colgroup>');
+    h.push('<thead><tr><th scope="col">순번</th><th scope="col">일시</th><th scope="col">장소/매체</th><th scope="col">범행 내용</th><th scope="col">피해금액/결과</th><th scope="col">증거</th></tr></thead>');
+    h.push('<tbody>');
+    m.schedule.forEach(function (it) {
+      var dmg;
+      if (it.amountText && it.result) dmg = '<span class="c-amt">' + escapeHTML(it.amountText) + '</span><span class="c-res">' + escapeHTML(it.result) + '</span>';
+      else if (it.amountText) dmg = '<span class="c-amt">' + escapeHTML(it.amountText) + '</span>';
+      else if (it.result) dmg = '<span class="c-res only">' + escapeHTML(it.result) + '</span>';
+      else dmg = '<span class="c-res">—</span>';
+      h.push('<tr>');
+      h.push('<td class="c-no">' + it.no + '</td>');
+      h.push('<td>' + escapeHTML(it.whenText) + '</td>');
+      h.push('<td>' + escapeHTML(it.whereText) + '</td>');
+      h.push('<td>' + escapeHTML(it.whatText) + '</td>');
+      h.push('<td>' + dmg + '</td>');
+      h.push('<td>' + escapeHTML(it.evidenceText) + '</td>');
+      h.push('</tr>');
+    });
+    h.push('</tbody>');
+    h.push('<tfoot><tr class="sched-total-row"><td colspan="6">' + escapeHTML(m.scheduleSummary) + '</td></tr></tfoot>');
+    h.push('</table>');
+    h.push('</div>');
+    h.push('<p class="sched-scroll-hint" hidden>표를 좌우로 밀면 전체 항목을 볼 수 있습니다.</p>');
+    h.push('</section>');
+    return h.join('');
+  }
+
+  function buildModel(input) {
+    input = input || {};
+    var v = input.v || {};
+    var unk = input.unk || {};
+    var checked = input.checked || {};
+    var crime = input.crimeId && CRIMES[input.crimeId] ? CRIMES[input.crimeId] : null;
+
+    var applicant = {
+      name: trimStr(v.applicantName) || '○○○',
+      phone: trimStr(v.applicantPhone) || '○○○',
+      addr: trimStr(v.applicantAddr) || '○○○'
+    };
+
+    var rName = trimStr(v.respondentName) || '○○○';
+    var rExtra = trimStr(v.respondentExtra);
+
+    var rPhone = trimStr(v.respondentPhone);
+    if (unk.respondentPhone) rPhone = '불상';
+    else if (!rPhone) rPhone = '미상';
+
+    var rAddr = trimStr(v.respondentAddr);
+    if (unk.respondentAddr) rAddr = '불상';
+    else if (!rAddr) rAddr = '미상';
+
+    var respondent = { name: rName, extra: rExtra, phone: rPhone, addr: rAddr };
+
+    var when = formatWhen(v.incidentDate, v.incidentTime);
+    var place = trimStr(v.place) || '장소 미상';
+    var how = trimStr(v.how);
+    var damage = trimStr(v.damage);
+    var why = trimStr(v.why);
+
+    var facts = [
+      { label: '일시·장소', text: when + ', ' + place, block: false, missing: false },
+      { label: '행위자', text: '피고소인 ' + rName, block: false, missing: false },
+      { label: '범행 경위', text: how || '미입력', block: true, missing: !how },
+      { label: '피해 내용', text: damage || '미입력', block: false, missing: !damage }
+    ];
+    if (why) facts.push({ label: '동기·정황', text: why, block: false, missing: false });
+
+    var stats = crime ? crime.statutes.slice() : [];
+    var reason;
+    if (crime) {
+      reason = [
+        '피고소인의 위 범죄사실 기재 행위는 ' + stats.join(', ') + '에 해당합니다.',
+        crime.reason,
+        '이에 고소인은 피고소인에 대한 수사와 처벌을 구하며, 관련 증거 자료를 첨부하여 본 고소장을 제출합니다.'
+      ];
+    } else {
+      reason = ['1단계에서 고소 유형을 선택하면 적용 조문과 고소 이유가 자동으로 작성됩니다.'];
+    }
+
+    var evidence = [];
+    if (crime) {
+      var ck = checked[crime.id] || {};
+      crime.evidence.forEach(function (ev) {
+        if (ck[ev.id]) evidence.push(ev.label);
+      });
+    }
+    var scheduleModel = buildScheduleModel(input.schedule);
+    var schedule = scheduleModel.rows;
+    if (schedule.length) evidence.push('별지 범죄일람표 1부');
+
+    var stationRaw = trimStr(v.station === '__etc' ? v.stationEtc : v.station);
+    var stationName = stationRaw || '○○경찰서';
+    var stationLine = (/장$/.test(stationName) ? stationName : stationName + '장') + ' 귀중';
+
+    var coreChecks = [
+      !!crime,
+      !!trimStr(v.applicantName),
+      !!trimStr(v.applicantPhone),
+      !!trimStr(v.applicantAddr),
+      !!trimStr(v.respondentName),
+      !!trimStr(v.incidentDate),
+      !!trimStr(v.place),
+      !!trimStr(v.damage),
+      !!trimStr(v.how),
+      !!stationRaw
+    ];
+    var done = 0;
+    coreChecks.forEach(function (ok) { if (ok) done += 1; });
+
+    return {
+      crimeId: crime ? crime.id : '',
+      crimeLabel: crime ? crime.label : '',
+      charge: crime ? crime.charge : '',
+      statutes: stats,
+      applicant: applicant,
+      respondent: respondent,
+      when: when,
+      place: place,
+      how: how,
+      damage: damage,
+      why: why,
+      facts: facts,
+      reason: reason,
+      evidence: evidence,
+      schedule: schedule,
+      scheduleCount: scheduleModel.count,
+      scheduleTotal: scheduleModel.total,
+      scheduleSummary: scheduleModel.summary,
+      stationLine: stationLine,
+      stationName: stationRaw,
+      today: input.today || todayStr(),
+      complete: { done: done, total: coreChecks.length }
+    };
+  }
+
+  function buildText(m) {
+    var L = [];
+    L.push('고 소 장');
+    L.push('');
+
+    L.push('고소인');
+    L.push('성명: ' + m.applicant.name);
+    L.push('연락처: ' + m.applicant.phone);
+    L.push('주소: ' + m.applicant.addr);
+    L.push('');
+
+    L.push('피고소인');
+    L.push('성명: ' + m.respondent.name);
+    L.push('연락처: ' + m.respondent.phone);
+    L.push('주소: ' + m.respondent.addr);
+    if (m.respondent.extra) L.push('기타: ' + m.respondent.extra);
+    L.push('');
+
+    L.push('고소 취지');
+    if (m.charge) {
+      L.push('피고소인을 ' + m.charge + ' 혐의로 고소하오니, 수사하여 처벌하여 주시기 바랍니다.');
+      L.push('적용 조문: ' + m.statutes.join(', '));
+    } else {
+      L.push('1단계에서 고소 유형을 선택하면 죄명과 적용 조문이 자동으로 입력됩니다.');
+    }
+    L.push('');
+
+    L.push('범죄 사실');
+    m.facts.forEach(function (f, i) {
+      var head = (i + 1) + '. ' + f.label + ':';
+      if (f.block) {
+        L.push(head);
+        L.push(f.text);
+      } else {
+        L.push(head + ' ' + f.text);
+      }
+    });
+    L.push('');
+
+    L.push('고소 이유');
+    m.reason.forEach(function (p, i) {
+      if (i > 0) L.push('');
+      L.push(p);
+    });
+    L.push('');
+
+    L.push('입증 자료');
+    if (m.evidence.length) {
+      m.evidence.forEach(function (e, i) { L.push((i + 1) + '. ' + e); });
+    } else if (m.crimeId) {
+      L.push('선택된 증거 자료가 없습니다. 1단계 증거 체크리스트에서 제출할 자료를 선택하세요.');
+    } else {
+      L.push('1단계에서 고소 유형을 선택하면 체크한 증거가 이곳에 반영됩니다.');
+    }
+    L.push('');
+
+    L.push('위와 같이 고소하오니 수사하여 처벌하여 주시기 바랍니다.');
+    L.push('');
+    L.push('작성일: ' + m.today);
+    L.push('고소인: ' + m.applicant.name + ' (서명 또는 인)');
+    L.push(m.stationLine);
+
+    if (m.schedule && m.schedule.length) {
+      L.push('');
+      L.push('');
+      buildScheduleText(m).forEach(function (line) { L.push(line); });
+    }
+
+    return L.join('\n');
+  }
+
+  function renderDocHTML(m) {
+    var h = [];
+    h.push('<h2 class="doc-title">고 소 장</h2>');
+
+    h.push('<section class="doc-part">');
+    h.push('<h3 class="doc-sec">고소인</h3>');
+    h.push('<p><b>성명:</b> ' + escapeHTML(m.applicant.name) + '</p>');
+    h.push('<p><b>연락처:</b> ' + escapeHTML(m.applicant.phone) + '</p>');
+    h.push('<p><b>주소:</b> ' + escapeHTML(m.applicant.addr) + '</p>');
+    h.push('</section>');
+
+    h.push('<section class="doc-part">');
+    h.push('<h3 class="doc-sec">피고소인</h3>');
+    h.push('<p><b>성명:</b> ' + escapeHTML(m.respondent.name) + '</p>');
+    h.push('<p><b>연락처:</b> ' + escapeHTML(m.respondent.phone) + '</p>');
+    h.push('<p><b>주소:</b> ' + escapeHTML(m.respondent.addr) + '</p>');
+    if (m.respondent.extra) h.push('<p><b>기타:</b> ' + escapeHTML(m.respondent.extra) + '</p>');
+    h.push('</section>');
+
+    h.push('<section class="doc-part">');
+    h.push('<h3 class="doc-sec">고소 취지</h3>');
+    if (m.charge) {
+      h.push('<p>피고소인을 <b>' + escapeHTML(m.charge) + '</b> 혐의로 고소하오니, 수사하여 처벌하여 주시기 바랍니다.</p>');
+      h.push('<p class="doc-statute"><b>적용 조문:</b> ' + escapeHTML(m.statutes.join(', ')) + '</p>');
+    } else {
+      h.push('<p class="doc-empty">1단계에서 고소 유형을 선택하면 죄명과 적용 조문이 자동으로 입력됩니다.</p>');
+    }
+    h.push('</section>');
+
+    h.push('<section class="doc-part">');
+    h.push('<h3 class="doc-sec">범죄 사실</h3>');
+    m.facts.forEach(function (f, i) {
+      if (f.block) {
+        h.push('<p><b>' + (i + 1) + '. ' + escapeHTML(f.label) + ':</b></p>');
+        h.push('<p class="doc-pre doc-indent' + (f.missing ? ' doc-empty' : '') + '">' + escapeHTML(f.text) + '</p>');
+      } else {
+        var val = f.missing ? '<span class="doc-empty">' + escapeHTML(f.text) + '</span>' : escapeHTML(f.text);
+        h.push('<p><b>' + (i + 1) + '. ' + escapeHTML(f.label) + ':</b> ' + val + '</p>');
+      }
+    });
+    h.push('</section>');
+
+    h.push('<section class="doc-part">');
+    h.push('<h3 class="doc-sec">고소 이유</h3>');
+    m.reason.forEach(function (p) { h.push('<p>' + escapeHTML(p) + '</p>'); });
+    h.push('</section>');
+
+    h.push('<section class="doc-part">');
+    h.push('<h3 class="doc-sec">입증 자료</h3>');
+    if (m.evidence.length) {
+      h.push('<ol class="doc-evidence">');
+      m.evidence.forEach(function (e) { h.push('<li>' + escapeHTML(e) + '</li>'); });
+      h.push('</ol>');
+    } else if (m.crimeId) {
+      h.push('<p class="doc-empty">선택된 증거 자료가 없습니다. 1단계 증거 체크리스트에서 제출할 자료를 선택하세요.</p>');
+    } else {
+      h.push('<p class="doc-empty">1단계에서 고소 유형을 선택하면 체크한 증거가 이곳에 반영됩니다.</p>');
+    }
+    h.push('</section>');
+
+    h.push('<p class="doc-closing">위와 같이 고소하오니 수사하여 처벌하여 주시기 바랍니다.</p>');
+    h.push('<p class="doc-date">작성일: ' + escapeHTML(m.today) + '</p>');
+    h.push('<p class="doc-sign">고소인: ' + escapeHTML(m.applicant.name) + ' (서명 또는 인)</p>');
+    h.push('<p class="doc-to">' + escapeHTML(m.stationLine) + '</p>');
+    if (m.schedule && m.schedule.length) h.push(renderScheduleHTML(m));
+
+    return h.join('');
+  }
+
+  window.CB = {
+    CRIME_ORDER: CRIME_ORDER,
+    CRIMES: CRIMES,
+    SAMPLES: SAMPLES,
+    escapeHTML: escapeHTML,
+    fmtDate: fmtDate,
+    formatWhen: formatWhen,
+    todayStr: todayStr,
+    digitsOnly: digitsOnly,
+    formatNumber: formatNumber,
+    normalizeScheduleRows: normalizeScheduleRows,
+    buildScheduleModel: buildScheduleModel,
+    buildScheduleText: buildScheduleText,
+    renderScheduleHTML: renderScheduleHTML,
+    dispWidth: dispWidth,
+    wrapCell: wrapCell,
+    SCHED_COLS: SCHED_COLS,
+    buildModel: buildModel,
+    buildText: buildText,
+    renderDocHTML: renderDocHTML
+  };
+})();
+</script>
+
+<script>
+/* ======================================================
+   UI : steps, form persistence, live preview, actions
+   ====================================================== */
+(function () {
+  'use strict';
+
+  var CB = window.CB;
+  if (!CB) return;
+
+  var CRIMES = CB.CRIMES;
+  var SAMPLES = CB.SAMPLES;
+  var PFX = 'cb_';
+  var state = { crime: '', step: 1 };
+  var scheduleRows = [];
+  var SCHED_FIELDS = [
+    { key: 'when', label: '일시', type: 'text', ph: '예: 2026. 12. 5. 15:02', span: false },
+    { key: 'where', label: '장소/매체', type: 'text', ph: '예: 중고거래 앱 채팅 / ○○은행 계좌', span: false },
+    { key: 'what', label: '범행 내용', type: 'textarea', ph: '예: 물건을 보내겠다고 속이고 1,000,000원을 송금받음', span: true },
+    { key: 'amount', label: '피해 금액 (원)', type: 'amount', ph: '예: 1000000 (숫자만)', span: false },
+    { key: 'result', label: '피해 결과', type: 'text', ph: '예: 전치 2주 상해 (금액이 없을 때)', span: false },
+    { key: 'evidence', label: '증거(비고)', type: 'text', ph: '예: 계좌이체 내역, 대화 캡처', span: true }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+
+  function saveLS(key, val) {
+    try {
+      if (val === '' || val == null) localStorage.removeItem(PFX + key);
+      else localStorage.setItem(PFX + key, String(val));
+    } catch (e) {}
+  }
+  function loadLS(key, def) {
+    try {
+      var v = localStorage.getItem(PFX + key);
+      return v === null ? def : v;
+    } catch (e) { return def; }
+  }
+
+  function localStamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function isWide() {
+    return !!(window.matchMedia && window.matchMedia('(min-width: 1000px)').matches);
+  }
+
+  function allFields() {
+    return Array.prototype.slice.call(document.querySelectorAll('[data-field]'));
+  }
+  function fieldEl(name) {
+    return document.querySelector('[data-field="' + name + '"]');
+  }
+
+  /* ---------- collect + render ---------- */
+  function collectInput() {
+    var v = {};
+    allFields().forEach(function (el) { v[el.dataset.field] = el.value; });
+
+    var unk = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-unk]'), function (el) {
+      unk[el.dataset.unk] = !!el.checked;
+    });
+
+    var ck = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#evidence-list input[data-ev]'), function (el) {
+      if (el.checked) ck[el.dataset.ev] = true;
+    });
+    var checked = {};
+    if (state.crime) checked[state.crime] = ck;
+
+    return {
+      crimeId: state.crime,
+      v: v,
+      unk: unk,
+      checked: checked,
+      schedule: scheduleRows.map(copyScheduleRow),
+      today: CB.todayStr()
+    };
+  }
+
+  function copyScheduleRow(r) {
+    return { when: r.when || '', where: r.where || '', what: r.what || '', amount: r.amount || '', result: r.result || '', evidence: r.evidence || '' };
+  }
+
+  /* ---------- crime schedule (범죄일람표) ---------- */
+  function saveSchedule() {
+    saveLS('schedule_rows', scheduleRows.length ? JSON.stringify(scheduleRows) : '');
+  }
+
+  function loadSchedule() {
+    var raw = loadLS('schedule_rows', '');
+    if (!raw) return [];
+    try {
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return CB.normalizeScheduleRows(arr).map(copyScheduleRow);
+    } catch (e) { return []; }
+  }
+
+  function schedFieldHTML(f, r, i) {
+    var id = 's-' + f.key + '-' + i;
+    var val = CB.escapeHTML(r[f.key] || '');
+    var attrs = ' class="control" id="' + id + '" data-srow="' + i + '" data-skey="' + f.key + '"';
+    var control;
+    if (f.type === 'textarea') {
+      control = '<textarea' + attrs + ' rows="2" placeholder="' + CB.escapeHTML(f.ph) + '">' + val + '</textarea>';
+    } else if (f.type === 'amount') {
+      control = '<input' + attrs + ' type="text" inputmode="numeric" autocomplete="off" placeholder="' + CB.escapeHTML(f.ph) + '" value="' + val + '">';
+    } else {
+      control = '<input' + attrs + ' type="text" autocomplete="off" placeholder="' + CB.escapeHTML(f.ph) + '" value="' + val + '">';
+    }
+    return '<div class="field' + (f.span ? ' span-2' : '') + '">' +
+      '<label for="' + id + '">' + CB.escapeHTML(f.label) + '</label>' + control + '</div>';
+  }
+
+  function scheduleRowHTML(r, i) {
+    var n = i + 1;
+    return '<div class="sched-row" data-row="' + i + '">' +
+      '<div class="sched-row-top">' +
+        '<span class="sched-row-no">' + n + '행</span>' +
+        '<button type="button" class="sched-del" data-del="' + i + '" aria-label="' + n + '행 삭제">삭제</button>' +
+      '</div>' +
+      '<div class="sched-grid">' + SCHED_FIELDS.map(function (f) { return schedFieldHTML(f, r, i); }).join('') + '</div>' +
+      '</div>';
+  }
+
+  function updateSchedSummary() {
+    var el = $('sched-sum');
+    if (!el) return;
+    el.textContent = CB.buildScheduleModel(scheduleRows).summary;
+  }
+
+  function renderSchedule() {
+    var box = $('sched-list');
+    if (box) {
+      if (!scheduleRows.length) {
+        box.innerHTML = '<p class="empty sched-empty">아직 입력된 행이 없습니다. 반복된 범행이 있으면 ‘+ 행 추가’를 눌러 일시별로 적어 주세요.</p>';
+      } else {
+        box.innerHTML = scheduleRows.map(scheduleRowHTML).join('');
+      }
+    }
+    updateSchedSummary();
+  }
+
+  function addScheduleRow() {
+    scheduleRows.push(copyScheduleRow({}));
+    saveSchedule();
+    renderSchedule();
+    renderDoc();
+    var rows = document.querySelectorAll('#sched-list .sched-row');
+    var last = rows && rows.length ? rows[rows.length - 1] : null;
+    var input = last && last.querySelector ? last.querySelector('input, textarea') : null;
+    if (input && typeof input.focus === 'function') input.focus();
+  }
+
+  function deleteScheduleRow(idx) {
+    if (!scheduleRows[idx]) return;
+    scheduleRows.splice(idx, 1);
+    saveSchedule();
+    renderSchedule();
+    renderDoc();
+    showToast((idx + 1) + '행을 삭제했습니다');
+  }
+
+  function syncSchedHint() {
+    var wrap = document.querySelector('#doc-view .sched-table-wrap');
+    var hint = document.querySelector('#doc-view .sched-scroll-hint');
+    if (!wrap || !hint) return;
+    var over = typeof wrap.scrollWidth === 'number' && typeof wrap.clientWidth === 'number' && wrap.scrollWidth > wrap.clientWidth + 1;
+    hint.hidden = !over;
+  }
+
+  function currentModel() {
+    return CB.buildModel(collectInput());
+  }
+
+  function updateWho() {
+    var box = $('who-preview');
+    if (!box) return;
+    var nameEl = fieldEl('respondentName');
+    var extraEl = fieldEl('respondentExtra');
+    var name = nameEl ? nameEl.value.trim() : '';
+    var extra = extraEl ? extraEl.value.trim() : '';
+    if (name && extra) box.textContent = '피고소인 ' + name + ' · ' + extra;
+    else if (name) box.textContent = '피고소인 ' + name;
+    else if (extra) box.textContent = '피고소인 (성명 미상) · ' + extra;
+    else box.textContent = '피고소인 정보를 입력하면 자동으로 반영됩니다.';
+  }
+
+  var lastBlobUrl = null;
+  function updateDownload(text) {
+    var a = $('btn-download');
+    if (!a) return;
+    try {
+      if (lastBlobUrl) { URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = null; }
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      lastBlobUrl = URL.createObjectURL(blob);
+      a.href = lastBlobUrl;
+      var crime = CRIMES[state.crime];
+      a.download = '고소장_' + (crime ? crime.fileTag : '초안') + '_' + localStamp() + '.txt';
+    } catch (e) {
+      a.removeAttribute('href');
+    }
+  }
+
+  function renderDoc() {
+    var m = currentModel();
+    $('doc-view').innerHTML = CB.renderDocHTML(m);
+    var meta = $('doc-meta');
+    if (meta) {
+      meta.textContent = m.complete.done === m.complete.total
+        ? '핵심 항목 ' + m.complete.total + '/' + m.complete.total + ' 입력 완료'
+        : '핵심 항목 ' + m.complete.done + '/' + m.complete.total + ' 입력됨';
+    }
+    updateWho();
+    updateDownload(CB.buildText(m));
+    syncSchedHint();
+  }
+
+  /* ---------- crime, guide, evidence ---------- */
+  function renderGuide() {
+    var crime = CRIMES[state.crime];
+    var guide = $('guide-body');
+    var how = $('how-guide');
+
+    if (!crime) {
+      if (guide) guide.innerHTML = '<p class="empty">고소 유형을 선택하면 적용 조문과 핵심 작성 포인트가 표시됩니다.</p>';
+      if (how) how.innerHTML = '<p class="q-title">가이드 질문</p><p class="empty">고소 유형을 선택하면 해당 유형에 맞는 질문이 표시됩니다.</p>';
+      return;
+    }
+
+    if (guide) {
+      var gh = '<div class="guide-box">';
+      gh += '<p class="guide-charge">' + CB.escapeHTML(crime.label) + ' · ' + CB.escapeHTML(crime.statutes.join(', ')) + '</p>';
+      gh += '<ul class="guide-list">';
+      crime.guide.forEach(function (g) { gh += '<li>' + CB.escapeHTML(g) + '</li>'; });
+      gh += '</ul>';
+      gh += '<p class="guide-tip">' + CB.escapeHTML(crime.tip) + '</p>';
+      gh += '</div>';
+      guide.innerHTML = gh;
+    }
+
+    if (how) {
+      var qh = '<p class="q-title">' + CB.escapeHTML(crime.label) + ' 가이드 질문</p><ul class="q-list">';
+      crime.questions.forEach(function (q, i) {
+        qh += '<li><span class="q-num">Q' + (i + 1) + '</span><span>' + CB.escapeHTML(q) + '</span></li>';
+      });
+      qh += '</ul>';
+      how.innerHTML = qh;
+    }
+  }
+
+  function renderEvidence() {
+    var box = $('evidence-list');
+    if (!box) return;
+    var crime = CRIMES[state.crime];
+    if (!crime) {
+      box.innerHTML = '<p class="empty">죄명을 선택하면 해당 유형의 필수 증거 목록이 표시됩니다.</p>';
+      return;
+    }
+    var html = '';
+    crime.evidence.forEach(function (ev) {
+      var checked = loadLS('ev_' + crime.id + '_' + ev.id, '') === '1';
+      html += '<label class="check-item">' +
+        '<input type="checkbox" data-ev="' + ev.id + '"' + (checked ? ' checked' : '') + '>' +
+        '<span class="check-box" aria-hidden="true"></span>' +
+        '<span class="check-text">' + CB.escapeHTML(ev.label) + '</span>' +
+        (ev.req ? '<span class="check-req">필수</span>' : '') +
+        '</label>';
+    });
+    box.innerHTML = html;
+  }
+
+  function applyCrimeUI() {
+    Array.prototype.forEach.call(document.querySelectorAll('.crime-tile'), function (b) {
+      b.setAttribute('aria-pressed', b.dataset.crime === state.crime ? 'true' : 'false');
+    });
+    renderGuide();
+    renderEvidence();
+  }
+
+  function selectCrime(id) {
+    if (!CRIMES[id]) return;
+    state.crime = id;
+    saveLS('crime', id);
+    applyCrimeUI();
+    renderDoc();
+    showToast(CRIMES[id].label + ' 유형을 선택했습니다');
+  }
+
+  /* ---------- station etc ---------- */
+  function syncStationEtc() {
+    var sel = fieldEl('station');
+    var wrap = $('station-etc-wrap');
+    if (!sel || !wrap) return;
+    wrap.hidden = sel.value !== '__etc';
+  }
+
+  /* ---------- sample autofill ---------- */
+  function applySample() {
+    var id = CRIMES[state.crime] ? state.crime : 'fraud';
+    var sample = SAMPLES[id];
+    var crime = CRIMES[id];
+    if (!sample || !crime) return;
+
+    state.crime = id;
+    saveLS('crime', id);
+
+    allFields().forEach(function (el) {
+      var name = el.dataset.field;
+      var val = (sample.fields && sample.fields[name] != null) ? sample.fields[name] : '';
+      el.value = val;
+      saveLS('f_' + name, val);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-unk]'), function (el) {
+      var on = !!(sample.unknown && sample.unknown[el.dataset.unk]);
+      el.checked = on;
+      saveLS('unk_' + el.dataset.unk, on ? '1' : '');
+    });
+
+    crime.evidence.forEach(function (ev) {
+      var on = sample.evidence.indexOf(ev.id) >= 0;
+      saveLS('ev_' + id + '_' + ev.id, on ? '1' : '');
+    });
+
+    scheduleRows = (sample.schedule || []).map(copyScheduleRow);
+    saveSchedule();
+    renderSchedule();
+
+    syncStationEtc();
+    applyCrimeUI();
+    renderDoc();
+
+    if (isWide()) {
+      showToast(crime.label + ' 예시가 채워졌습니다. 고소장 완성본을 확인하세요');
+    } else {
+      setStep(3);
+      showToast(crime.label + ' 예시가 채워졌습니다');
+    }
+  }
+
+  /* ---------- reset (two-tap, no dialog) ---------- */
+  var resetTimer = null;
+  function doReset() {
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PFX) === 0) keys.push(k);
+      }
+      keys.forEach(function (key) { localStorage.removeItem(key); });
+    } catch (e) {}
+
+    state.crime = '';
+    allFields().forEach(function (el) { el.value = ''; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-unk]'), function (el) { el.checked = false; });
+    scheduleRows = [];
+    renderSchedule();
+
+    syncStationEtc();
+    applyCrimeUI();
+    renderDoc();
+    setStep(1, { scroll: false });
+    if (!isWide() && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+    showToast('입력 내용을 초기화했습니다');
+  }
+
+  /* ---------- toast, copy, download ---------- */
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = $('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2400);
+  }
+
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch (e) { return false; }
+  }
+
+  var copyTimer = null;
+  function updateBottomBar() {
+    var btn = $('btn-bottom');
+    if (!btn) return;
+    if (state.step === 1) btn.textContent = '다음 · 사건 정보 입력';
+    else if (state.step === 2) btn.textContent = '다음 · 고소장 완성 보기';
+    else btn.textContent = '전문 복사';
+  }
+  function flashCopied() {
+    var btn = $('btn-copy');
+    if (btn) btn.textContent = '복사 완료';
+    if (state.step === 3) {
+      var bottom = $('btn-bottom');
+      if (bottom) bottom.textContent = '복사 완료';
+    }
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(function () {
+      if (btn) btn.textContent = '전문 복사';
+      updateBottomBar();
+    }, 1800);
+  }
+  function copyDocument() {
+    var text = CB.buildText(currentModel());
+    function done() {
+      flashCopied();
+      showToast('고소장 전문이 복사되었습니다');
+    }
+    function fail() {
+      showToast('아래 고소장 본문을 길게 눌러 복사하거나 텍스트(.txt) 저장을 이용해 주세요');
+    }
+    if (legacyCopy(text)) done();
+    else fail();
+  }
+
+  /* ---------- steps ---------- */
+  function writeStepSession(n) {
+    try { sessionStorage.setItem('cb_step', String(n)); } catch (e) {}
+  }
+  function readStepSession() {
+    try {
+      var n = Number(sessionStorage.getItem('cb_step'));
+      if (n === 1 || n === 2 || n === 3) return n;
+    } catch (e) {}
+    return 1;
+  }
+  function setStep(n, opts) {
+    opts = opts || {};
+    if (n !== 1 && n !== 2 && n !== 3) n = 1;
+    state.step = n;
+    document.body.classList.remove('step-1', 'step-2', 'step-3');
+    document.body.classList.add('step-' + n);
+    Array.prototype.forEach.call(document.querySelectorAll('.step'), function (b) {
+      if (Number(b.dataset.step) === n) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
+    });
+    updateBottomBar();
+    writeStepSession(n);
+    if (opts.scroll !== false && !isWide() && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
+  }
+
+  /* ---------- init ---------- */
+  function init() {
+    var savedCrime = loadLS('crime', '');
+    if (CRIMES[savedCrime]) state.crime = savedCrime;
+
+    allFields().forEach(function (el) {
+      var saved = loadLS('f_' + el.dataset.field, null);
+      if (saved !== null) el.value = saved;
+      var handler = function () {
+        saveLS('f_' + el.dataset.field, el.value);
+        if (el.dataset.field === 'station') syncStationEtc();
+        renderDoc();
+      };
+      el.addEventListener('input', handler);
+      el.addEventListener('change', handler);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-unk]'), function (el) {
+      el.checked = loadLS('unk_' + el.dataset.unk, '') === '1';
+      el.addEventListener('change', function () {
+        saveLS('unk_' + el.dataset.unk, el.checked ? '1' : '');
+        renderDoc();
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.crime-tile'), function (b) {
+      b.addEventListener('click', function () { selectCrime(b.dataset.crime); });
+    });
+
+    var evBox = $('evidence-list');
+    if (evBox) {
+      evBox.addEventListener('change', function (e) {
+        var t = e.target;
+        var cb = t && t.closest ? t.closest('input[data-ev]') : null;
+        if (!cb || !state.crime) return;
+        saveLS('ev_' + state.crime + '_' + cb.dataset.ev, cb.checked ? '1' : '');
+        renderDoc();
+      });
+    }
+
+    $('btn-example').addEventListener('click', applySample);
+
+    var schedBox = $('sched-list');
+    if (schedBox) {
+      schedBox.addEventListener('input', function (e) {
+        var t = e.target;
+        if (!t || !t.dataset || t.dataset.srow === undefined) return;
+        var idx = Number(t.dataset.srow);
+        var key = t.dataset.skey;
+        if (!scheduleRows[idx] || !key) return;
+        var val = t.value;
+        if (key === 'amount') {
+          var clean = val.replace(/[^0-9]/g, '');
+          if (clean !== val) t.value = clean;
+          val = clean;
+        }
+        scheduleRows[idx][key] = val;
+        saveSchedule();
+        updateSchedSummary();
+        renderDoc();
+      });
+      schedBox.addEventListener('click', function (e) {
+        var t = e.target;
+        var btn = t && t.closest ? t.closest('[data-del]') : null;
+        if (!btn) return;
+        deleteScheduleRow(Number(btn.dataset.del));
+      });
+    }
+    var schedAdd = $('btn-sched-add');
+    if (schedAdd) schedAdd.addEventListener('click', addScheduleRow);
+
+    var resetBtn = $('btn-reset');
+    resetBtn.addEventListener('click', function () {
+      if (resetBtn.dataset.armed === '1') {
+        clearTimeout(resetTimer);
+        resetBtn.dataset.armed = '';
+        resetBtn.textContent = '초기화';
+        resetBtn.classList.remove('armed');
+        doReset();
+      } else {
+        resetBtn.dataset.armed = '1';
+        resetBtn.textContent = '초기화할까요?';
+        resetBtn.classList.add('armed');
+        resetTimer = setTimeout(function () {
+          resetBtn.dataset.armed = '';
+          resetBtn.textContent = '초기화';
+          resetBtn.classList.remove('armed');
+        }, 3200);
+      }
+    });
+
+    $('btn-copy').addEventListener('click', copyDocument);
+
+    $('btn-bottom').addEventListener('click', function () {
+      if (state.step === 1) setStep(2);
+      else if (state.step === 2) setStep(3);
+      else copyDocument();
+    });
+
+    $('btn-download').addEventListener('click', function () {
+      showToast('고소장 텍스트(.txt) 저장을 시작했습니다');
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.step'), function (b) {
+      b.addEventListener('click', function () {
+        var n = Number(b.dataset.step);
+        if (isWide()) {
+          setStep(n, { scroll: false });
+          if (n === 1 || n === 2) {
+            var target = n === 1 ? $('sec-crime') : $('sec-case');
+            if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        } else {
+          setStep(n);
+        }
+      });
+    });
+
+    var mq = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
+    if (mq && mq.addEventListener) {
+      mq.addEventListener('change', function () { setStep(state.step, { scroll: false }); });
+    }
+
+    syncStationEtc();
+    scheduleRows = loadSchedule();
+    renderSchedule();
+    applyCrimeUI();
+    renderDoc();
+    setStep(readStepSession(), { scroll: false });
+
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', syncSchedHint);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
